@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Simulador de compra em dólar (cartão)</title>
+    <meta
+      name="description"
+      content="Calculadora que busca automaticamente a PTAX do Banco Central e converte compras em dólar com spread e IOF."
+    />
+    <style>
+      :root {
+        --bg: #0b0f19;
+        --card: #121829;
+        --muted: #a7b1c2;
+        --text: #e6e9ef;
+        --accent: #7aa2f7;
+        --ok: #10b981;
+        --warn: #f59e0b;
+        --err: #ef4444;
+        --radius: 16px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu,
+          Cantarell, Noto Sans, sans-serif;
+        color: var(--text);
+        background: radial-gradient(
+            1200px 600px at 80% -10%,
+            #19213a 0%,
+            transparent 60%
+          ),
+          var(--bg);
+        display: grid;
+        place-items: start center;
+        padding: 24px;
+      }
+      .container {
+        width: 100%;
+        max-width: 840px;
+      }
+      .card {
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.04),
+          rgba(255, 255, 255, 0.02)
+        );
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: var(--radius);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+      }
+      header {
+        padding: 20px 22px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        background: linear-gradient(
+          180deg,
+          rgba(122, 162, 247, 0.15),
+          rgba(0, 0, 0, 0)
+        );
+      }
+      header h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+      }
+      header .meta {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .grid {
+        display: grid;
+        gap: 16px;
+        padding: 22px;
+        grid-template-columns: 1fr;
+      }
+      @media (min-width: 840px) {
+        .grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      .field {
+        display: grid;
+        gap: 8px;
+      }
+      label {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      input[type="number"],
+      input[type="text"] {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: #0f1424;
+        color: var(--text);
+        outline: none;
+        transition: border 0.2s, box-shadow 0.2s;
+      }
+      input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(122, 162, 247, 0.15);
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .btn {
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: var(--accent);
+        color: #0b1020;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+        transition: transform 0.05s ease, filter 0.2s ease;
+        letter-spacing: 0.2px;
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn.ghost {
+        background: transparent;
+        color: var(--text);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
+      .tag {
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .result {
+        padding: 22px;
+        border-top: 1px dashed rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.02);
+        display: grid;
+        gap: 10px;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+      }
+      .result .big {
+        font-size: 32px;
+        font-weight: 800;
+        letter-spacing: 0.3px;
+      }
+      .result .small {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          "Liberation Mono", monospace;
+      }
+      .status {
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .status .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+      .ok {
+        background: var(--ok);
+      }
+      .warn {
+        background: var(--warn);
+      }
+      .err {
+        background: var(--err);
+      }
+      footer {
+        padding: 16px 22px;
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .muted {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="card" id="app">
+        <header>
+          <div>
+            <h1>Simulador de compra em dólar (cartão)</h1>
+            <div class="meta">
+              Busca PTAX do dia útil mais recente (BCB) e aplica spread + IOF
+            </div>
+          </div>
+          <div class="row">
+            <span class="tag" id="ptaxTag">PTAX: —</span>
+            <button class="btn ghost" id="refreshBtn" title="Atualizar cotação">
+              Atualizar
+            </button>
+          </div>
+        </header>
+
+        <div class="grid">
+          <div class="field">
+            <label for="valorUsd">Valor em dólar (USD)</label>
+            <input
+              id="valorUsd"
+              type="number"
+              step="0.01"
+              placeholder="Ex.: 30"
+            />
+          </div>
+          <div class="field">
+            <label for="spread">Spread do cartão (%)</label>
+            <input
+              id="spread"
+              type="number"
+              step="0.01"
+              placeholder="Ex.: 3.5"
+            />
+          </div>
+          <div class="field">
+            <label for="iof">IOF (%)</label>
+            <input id="iof" type="number" step="0.01" placeholder="Ex.: 5.38" />
+          </div>
+          <div class="field">
+            <label for="cotacaoManual">Cotação base manual (opcional)</label>
+            <input
+              id="cotacaoManual"
+              type="number"
+              step="0.0001"
+              placeholder="Deixe em branco para usar PTAX"
+            />
+          </div>
+
+          <div
+            class="row"
+            style="grid-column: 1/-1; justify-content: space-between"
+          >
+            <div class="status" id="status">
+              <span class="dot warn" id="statusDot"></span>
+              <span id="statusText">Aguardando dados…</span>
+            </div>
+            <div class="row">
+              <button class="btn" id="calcBtn">Calcular</button>
+              <button class="btn ghost" id="clearBtn">Limpar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="result">
+          <div>
+            <div class="small">Total em reais</div>
+            <div class="big" id="totalBRL">—</div>
+          </div>
+          <div>
+            <div class="small">Cotação utilizada</div>
+            <div class="mono" id="cotacaoUsada">—</div>
+          </div>
+        </div>
+
+        <footer>
+          <div>
+            <span class="muted"
+              >Fonte: API Olinda • Banco Central do Brasil (PTAX)</span
+            >
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <script>
+      const fmtBRL = new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      });
+      const fmtUSD = new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "USD",
+      });
+
+      const el = (id) => document.getElementById(id);
+      const valorUsd = el("valorUsd");
+      const spread = el("spread");
+      const iof = el("iof");
+      const cotacaoManual = el("cotacaoManual");
+      const statusText = el("statusText");
+      const statusDot = el("statusDot");
+      const ptaxTag = el("ptaxTag");
+      const totalBRL = el("totalBRL");
+      const cotacaoUsada = el("cotacaoUsada");
+
+      const defaults = { valorUsd: 30, spread: 3.5, iof: 0.0 };
+      const load = (k, d) => JSON.parse(localStorage.getItem(k) || "null") ?? d;
+      const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+      valorUsd.value = load("valorUsd", defaults.valorUsd);
+      spread.value = load("spread", defaults.spread);
+      iof.value = load("iof", defaults.iof);
+
+      [valorUsd, spread, iof, cotacaoManual].forEach((inp) =>
+        inp.addEventListener("input", () => {
+          save(inp.id, inp.value);
+        })
+      );
+
+      // -------------------- PTAX helpers --------------------
+      const baseUrl =
+        "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata";
+
+      function formatDateMMDDYYYY(date) {
+        const mm = String(date.getMonth() + 1).padStart(2, "0");
+        const dd = String(date.getDate()).padStart(2, "0");
+        const yyyy = date.getFullYear();
+        return `${mm}-${dd}-${yyyy}`;
+      }
+
+      async function fetchPtaxHoje() {
+        const hoje = new Date();
+        const data = formatDateMMDDYYYY(hoje);
+        const url = `${baseUrl}/CotacaoDolarDia(dataCotacao=@dataCotacao)?@dataCotacao='${data}'&$top=1&$format=json`;
+        const r = await fetch(url);
+        if (!r.ok) throw new Error("Falha ao consultar PTAX (hoje).");
+        const j = await r.json();
+        if (j.value && j.value.length > 0)
+          return {
+            fonte: "PTAX (hoje)",
+            valor: j.value[0].cotacaoVenda,
+            data: j.value[0].dataHoraCotacao,
+          };
+        throw new Error("Sem dados para hoje.");
+      }
+
+      async function fetchPtaxPeriodo(dias = 7) {
+        const fim = new Date();
+        const ini = new Date(Date.now() - dias * 24 * 60 * 60 * 1000);
+        const url = `${baseUrl}/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinal)?@dataInicial='${formatDateMMDDYYYY(
+          ini
+        )}'&@dataFinalCotacao='${formatDateMMDDYYYY(
+          fim
+        )}'&$top=1&$orderby=dataHoraCotacao%20desc&$format=json`;
+        const r = await fetch(url);
+        if (!r.ok) throw new Error("Falha ao consultar PTAX (período).");
+        const j = await r.json();
+        if (j.value && j.value.length > 0)
+          return {
+            fonte: "PTAX (último dia útil)",
+            valor: j.value[0].cotacaoVenda,
+            data: j.value[0].dataHoraCotacao,
+          };
+        throw new Error("Sem dados recentes.");
+      }
+
+      async function obterCotacaoBase() {
+        const manual = parseFloat(cotacaoManual.value.replace(",", "."));
+        if (!Number.isNaN(manual) && manual > 0) {
+          return { fonte: "Manual", valor: manual, data: null };
+        }
+
+        try {
+          return await fetchPtaxHoje();
+        } catch (_) {
+          return await fetchPtaxPeriodo(10);
+        }
+      }
+
+      function calcularTotal(cotacaoBase, usd, sprPct, iofPct) {
+        const cotacaoFinal = cotacaoBase * (1 + sprPct / 100);
+        const total = usd * cotacaoFinal * (1 + iofPct / 100);
+        return { cotacaoFinal, total };
+      }
+
+      async function atualizarCotacaoTag(info) {
+        const fonte = info.fonte || "PTAX";
+        const val = info.valor;
+        ptaxTag.textContent = `${fonte}: ${fmtBRL.format(val)}${
+          info.data
+            ? ` • ${new Date(info.data).toLocaleDateString("pt-BR")}`
+            : ""
+        }`;
+      }
+
+      async function calc() {
+        statusText.textContent = "Calculando…";
+        statusDot.className = "dot warn";
+        try {
+          const usd = parseFloat(
+            (valorUsd.value || "").toString().replace(",", ".")
+          );
+          const spr = parseFloat(
+            (spread.value || "").toString().replace(",", ".")
+          );
+          const iofv = parseFloat(
+            (iof.value || "").toString().replace(",", ".")
+          );
+          if ([usd, spr, iofv].some((v) => Number.isNaN(v)))
+            throw new Error("Preencha todos os campos numéricos.");
+
+          const info = await obterCotacaoBase();
+          await atualizarCotacaoTag(info);
+
+          const { cotacaoFinal, total } = calcularTotal(
+            info.valor,
+            usd,
+            spr,
+            iofv
+          );
+          totalBRL.textContent = fmtBRL.format(total);
+          cotacaoUsada.textContent = `${fmtBRL.format(
+            info.valor
+          )} × (1 + ${spr.toFixed(2)}%) = ${fmtBRL.format(cotacaoFinal)}`;
+
+          statusText.textContent = "Pronto";
+          statusDot.className = "dot ok";
+        } catch (err) {
+          console.error(err);
+          statusText.textContent =
+            "Erro ao calcular. Verifique a conexão ou os dados.";
+          statusDot.className = "dot err";
+        }
+      }
+
+      el("calcBtn").addEventListener("click", calc);
+      el("refreshBtn").addEventListener("click", async () => {
+        cotacaoManual.value = "";
+        await calc();
+      });
+      el("clearBtn").addEventListener("click", () => {
+        valorUsd.value = "";
+        spread.value = "";
+        iof.value = "";
+        cotacaoManual.value = "";
+        totalBRL.textContent = "—";
+        cotacaoUsada.textContent = "—";
+        statusText.textContent = "Campos limpos";
+        statusDot.className = "dot warn";
+        ["valorUsd", "spread", "iof", "cotacaoManual"].forEach((k) =>
+          localStorage.removeItem(k)
+        );
+      });
+
+      calc();
+    </script>
+  </body>
+</html>
